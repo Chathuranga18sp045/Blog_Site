@@ -3,11 +3,12 @@
 <head>
    @include('web.includes.headerlinks')
 </head>
-<body class="bg-gray-50 " >
+<body class="bg-gray-50 dark:bg-gray-900" >
     @include('web.includes.nav')
 
+    <main>
         @yield('content')
-
+    </main>
 
     @include('web.includes.footer')
 
