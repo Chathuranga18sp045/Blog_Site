@@ -23,13 +23,20 @@ class CreateNewUser implements CreatesNewUsers
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users'],
             'password' => $this->passwordRules(),
+            'role_preference' => ['nullable', 'string', 'in:reader,editor'],
             'terms' => Jetstream::hasTermsAndPrivacyPolicyFeature() ? ['accepted', 'required'] : '',
         ])->validate();
 
-        return User::create([
+        $user = User::create([
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => Hash::make($input['password']),
         ]);
+
+        // Assign role based on preference, default to 'reader'
+        $rolePreference = $input['role_preference'] ?? 'reader';
+        $user->assignRole($rolePreference);
+
+        return $user;
     }
 }
