@@ -1,4 +1,4 @@
-<header class="flex items-center justify-between px-6 py-12 -mt-10 bg-gray-100 text-black shadow dark:bg-gray-900 dark:text-white">
+<header class="flex items-center justify-between px-6 py-3 bg-gray-100 text-black shadow dark:bg-gray-900 dark:text-white">
     
     <!-- Success Toast (hidden by default) -->
     <div id="successToast" class="fixed top-4 right-4 z-50 hidden">

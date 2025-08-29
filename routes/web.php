@@ -159,6 +159,7 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth', 'v
         Route::post('posts/{post}/duplicate', [PostController::class, 'duplicate'])->name('posts.duplicate');
         Route::get('posts/{post}/preview', [PostController::class, 'preview'])->name('posts.preview');
         Route::post('posts/bulk-action', [PostController::class, 'bulkAction'])->name('posts.bulk-action');
+        Route::post('/posts/upload-image', [PostController::class, 'uploadImage'])->name('posts.upload-image');
         
         // Categories Management
         Route::resource('categories', CategoryController::class);
@@ -210,4 +211,3 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth', 'v
     Route::post('upload/image', [PostController::class, 'uploadImage'])->name('upload.image');
     Route::delete('upload/image', [PostController::class, 'deleteImage'])->name('delete.image');
 });
-
