@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\Like;
+use App\Models\Post;
 use App\Models\User;
+use App\Models\Comment;
+use App\Models\Category;
 use Illuminate\View\View;
+use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
@@ -15,39 +19,91 @@ class HomeController extends Controller
      */
     public function index(): View
     {
-        // Get featured blog posts (we'll implement this when we create the blog system)
-        $featuredPosts = [];
+        // Get featured blog posts (most liked or most viewed)
+        $featuredPosts = Post::published()
+            ->with(['author', 'category', 'tags'])
+            ->withCount(['comments', 'likes', 'bookmarks'])
+            ->orderByDesc('views_count')
+            ->orderByDesc('likes_count')
+            ->take(6)
+            ->get();
         
-        // Get latest blog posts (placeholder for now)
-        $latestPosts = [];
+        // Get latest blog posts
+        $latestPosts = Post::published()
+            ->with(['author', 'category', 'tags'])
+            ->withCount(['comments', 'likes'])
+            ->latest('published_at')
+            ->take(8)
+            ->get();
         
-        // Get popular categories (placeholder for now)
-        $popularCategories = [
-            ['name' => 'Technology', 'count' => 0, 'color' => 'blue'],
-            ['name' => 'Lifestyle', 'count' => 0, 'color' => 'green'],
-            ['name' => 'Travel', 'count' => 0, 'color' => 'purple'],
-            ['name' => 'Food', 'count' => 0, 'color' => 'yellow'],
-        ];
+        // Get popular categories with post counts
+        $popularCategories = Category::active()
+            ->withCount(['activePosts as post_count'])
+            ->having('post_count', '>', 0)
+            ->orderByDesc('post_count')
+            ->take(8)
+            ->get()
+            ->map(function($category, $index) {
+                $colors = ['indigo', 'emerald', 'purple', 'amber', 'rose', 'teal', 'orange', 'cyan'];
+                return [
+                    'id' => $category->id,
+                    'name' => $category->name,
+                    'slug' => $category->slug,
+                    'count' => $category->post_count,
+                    'color' => $colors[$index % count($colors)],
+                    'description' => $category->description,
+                ];
+            })->toArray();
+
+        // If no categories with posts, show default ones
+        if (empty($popularCategories)) {
+            $popularCategories = [
+                ['name' => 'Technology', 'slug' => 'technology', 'count' => 0, 'color' => 'indigo'],
+                ['name' => 'Lifestyle', 'slug' => 'lifestyle', 'count' => 0, 'color' => 'emerald'],
+                ['name' => 'Travel', 'slug' => 'travel', 'count' => 0, 'color' => 'purple'],
+                ['name' => 'Food', 'slug' => 'food', 'count' => 0, 'color' => 'amber'],
+            ];
+        }
         
         // Get blog statistics
         $stats = [
-            'total_posts' => 0, // Will be updated when we create the blog post model
+            'total_posts' => Post::published()->count(),
             'total_users' => User::count(),
-            'total_comments' => 0, // Will be updated when we create the comment model
-            'total_categories' => count($popularCategories),
+            'total_comments' => Comment::approved()->count(),
+            'total_categories' => Category::active()->count(),
+            'total_likes' => Like::count(),
         ];
         
-        // Get recent writers/authors (users with editor or admin role)
+        // Get recent writers/authors (users with editor role only, exclude admins)
         $recentWriters = User::whereHas('roles', function($query) {
-            $query->whereIn('name', ['editor', 'admin']);
-        })->latest()->take(6)->get();
+                $query->where('name', 'editor'); // Only editors, not admins
+            })
+            ->has('posts') // Only users who have written posts
+            ->withCount(['posts as published_posts_count' => function($query) {
+                $query->where('status', 'published');
+            }])
+            ->having('published_posts_count', '>', 0)
+            ->latest()
+            ->take(6)
+            ->get();
+
+        // Get trending posts (posts with most engagement in last 30 days)
+        $trendingPosts = Post::published()
+            ->with(['author', 'category'])
+            ->withCount(['comments', 'likes'])
+            ->where('created_at', '>=', now()->subDays(30))
+            ->orderByDesc('views_count')
+            ->orderByDesc('likes_count')
+            ->take(4)
+            ->get();
 
         return view('web.home', compact(
             'featuredPosts',
             'latestPosts', 
             'popularCategories',
             'stats',
-            'recentWriters'
+            'recentWriters',
+            'trendingPosts'
         ));
     }
 
