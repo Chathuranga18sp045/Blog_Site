@@ -118,7 +118,7 @@
                     <article class="bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden group">
                         @if($post->featured_image)
                             <div class="aspect-w-16 aspect-h-9 overflow-hidden">
-                                <img src="{{ asset($post->featured_image) }}" 
+                                <img src="{{ asset('storage/' . $post->featured_image) }}" 
                                      alt="{{ $post->title }}"
                                      class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300">
                             </div>
@@ -241,7 +241,7 @@
                 <article class="bg-white rounded-xl shadow-sm hover:shadow-lg transition-all duration-200 overflow-hidden group">
                     @if($post->featured_image)
                         <div class="aspect-w-16 aspect-h-9 overflow-hidden">
-                            <img src="{{ asset($post->featured_image) }}" 
+                            <img src="{{ asset('storage/' . $post->featured_image) }}" 
                                  alt="{{ $post->title }}"
                                  class="w-full h-32 object-cover group-hover:scale-105 transition-transform duration-300">
                         </div>

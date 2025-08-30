@@ -11,6 +11,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\CommentController;
 use App\Http\Controllers\Admin\CategoryController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Web\PostController as WebPostController;
 
 /*
 |--------------------------------------------------------------------------
@@ -67,22 +68,43 @@ Route::get('/about', [HomeController::class, 'about'])->name('about');
 Route::get('/contact', [HomeController::class, 'contact'])->name('contact');
 Route::post('/contact', [HomeController::class, 'contactSubmit'])->name('contact.submit');
 
-// Post management routes (placeholder - will be implemented later)
+// Post management routes
 Route::middleware(['auth', 'role_or_permission:editor|admin'])->prefix('posts')->name('posts.')->group(function () {
-    Route::get('/create', function () {
-        return view('web.posts.create');
-    })->name('create');
+    // Create new post
+    Route::get('/create', [WebPostController::class, 'create'])->name('create');
+    Route::post('/', [WebPostController::class, 'store'])->name('store');
     
-    Route::get('/my-posts', function () {
-        return view('web.posts.my-posts');
-    })->name('my-posts');
+    // My posts management
+    Route::get('/my-posts', [WebPostController::class, 'myPosts'])->name('my-posts');
+    
+    // Edit and update posts
+    Route::get('/{post}/edit', [WebPostController::class, 'edit'])->name('edit');
+    Route::put('/{post}', [WebPostController::class, 'update'])->name('update');
+    Route::delete('/{post}', [WebPostController::class, 'destroy'])->name('destroy');
+    
+    // Image upload for TinyMCE editor
+    Route::post('/upload-image', [WebPostController::class, 'uploadImage'])->name('upload-image');
+    
+    // Bookmark functionality
+    Route::post('/{post}/bookmark', [WebPostController::class, 'toggleBookmark'])->name('bookmark');
 });
 
-// User saved posts route (placeholder - will be implemented later)
+// Public post routes (no auth required for viewing)
+Route::prefix('blog')->name('blog.')->group(function () {
+    // View individual posts
+    Route::get('/{post:slug}', [WebPostController::class, 'show'])->name('show');
+});
+
+// User saved posts routes
 Route::middleware(['auth'])->prefix('user')->name('user.')->group(function () {
-    Route::get('/saved-posts', function () {
-        return view('web.user.saved-posts');
-    })->name('saved-posts');
+    Route::get('/saved-posts', [WebPostController::class, 'savedPosts'])->name('saved-posts');
+    Route::delete('/saved-posts/{post}', [WebPostController::class, 'removeBookmark'])->name('remove-bookmark');
+});
+
+// Additional utility routes that you might need
+Route::middleware(['auth'])->group(function () {
+    // Quick actions for posts
+    Route::post('/posts/{post}/bookmark', [WebPostController::class, 'toggleBookmark'])->name('posts.toggle-bookmark');
 });
 
 // Blog Homepage
@@ -159,7 +181,6 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth', 'v
         Route::post('posts/{post}/duplicate', [PostController::class, 'duplicate'])->name('posts.duplicate');
         Route::get('posts/{post}/preview', [PostController::class, 'preview'])->name('posts.preview');
         Route::post('posts/bulk-action', [PostController::class, 'bulkAction'])->name('posts.bulk-action');
-        Route::post('/posts/upload-image', [PostController::class, 'uploadImage'])->name('posts.upload-image');
         
         // Categories Management
         Route::resource('categories', CategoryController::class);
@@ -211,3 +232,6 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth', 'v
     Route::post('upload/image', [PostController::class, 'uploadImage'])->name('upload.image');
     Route::delete('upload/image', [PostController::class, 'deleteImage'])->name('delete.image');
 });
+
+// text editor image upload route
+Route::post('/admin/posts/upload-image', [PostController::class, 'uploadImage'])->name('admin.posts.upload-image');

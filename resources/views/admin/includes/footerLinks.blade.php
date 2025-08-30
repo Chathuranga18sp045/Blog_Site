@@ -271,7 +271,7 @@ window.addEventListener('load', function() {
 
 </script>
 
-{{-- De;ete Link alert  --}}
+{{-- Delete Link alert  --}}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     // Existing init code ...

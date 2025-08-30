@@ -334,6 +334,48 @@ window.addEventListener('unhandledrejection', function(e) {
     gtag('js', new Date());
     gtag('config', '{{ config("services.google_analytics.id") }}');
 </script>
+
+
 @endif
 
 @stack('footer-scripts')
+
+{{-- Delete Link alert  --}}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // Existing init code ...
+
+    // Attach SweetAlert delete confirmation to all elements with .delete-link
+    document.querySelectorAll('.delete-link').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+            e.preventDefault(); // Stop default form submission
+            const form = btn.closest('form'); // Find parent form
+
+            if (!form) return;
+
+        Swal.fire({
+            title: 'Are you sure you want to delete this?',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonText: 'Yes',
+            cancelButtonText: 'No',
+            // IMPORTANT: turn off default styles so Tailwind classes take effect
+            buttonsStyling: false,
+            focusCancel: true,
+            customClass: {
+                popup: 'dark:bg-gray-800 dark:text-white',
+                title: 'dark:text-white',
+                actions: 'swal2-actions flex gap-3',
+                confirmButton:
+                'inline-flex items-center px-4 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400',
+                cancelButton:
+                'inline-flex items-center px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400'
+            }
+            }).then((result) => {
+            if (result.isConfirmed) form.submit();
+            });
+
+        });
+    });
+});
+</script>
