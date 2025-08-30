@@ -10,11 +10,20 @@ use App\Models\Comment;
 use App\Models\Bookmark;
 use App\Models\Category;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
+use App\Mail\NewCommentNotification;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Mail;
 
 class BlogController extends Controller
 {
+
+    /**
+     * Admin email for notifications
+     */
+    private $adminEmail = 'chathurangamalik1997@gmail.com';
+
     /**
      * Display blog homepage
      */
@@ -128,18 +137,37 @@ class BlogController extends Controller
         // Increment view count
         $post->incrementViews();
 
-        // Load relationships
+        // Load relationships with improved comment query
         $post->load([
             'author',
             'category',
             'tags',
             'comments' => function($query) {
-                $query->approved()
-                      ->with(['user', 'replies' => function($q) {
-                          $q->approved()->with('user')->oldest();
-                      }])
-                      ->whereNull('parent_id')
-                      ->oldest();
+                $query->with(['user', 'replies' => function($q) {
+                    // Show approved replies, plus pending replies if user is the author
+                    if (auth()->check()) {
+                        $q->where(function($subQ) {
+                            $subQ->where('is_approved', true)
+                                ->orWhere('user_id', auth()->id());
+                        });
+                    } else {
+                        $q->approved();
+                    }
+                    $q->with('user')->oldest();
+                }])
+                ->whereNull('parent_id');
+                
+                // Show approved comments plus user's own pending comments
+                if (auth()->check()) {
+                    $query->where(function($q) {
+                        $q->where('is_approved', true)
+                          ->orWhere('user_id', auth()->id());
+                    });
+                } else {
+                    $query->approved();
+                }
+                
+                $query->oldest();
             }
         ]);
 
@@ -308,8 +336,14 @@ class BlogController extends Controller
             'is_approved' => false, // Comments need approval
         ]);
 
+        // Load the comment with its relationships for email
+        $comment->load(['user', 'post.author', 'post.category']);
+
+        // Send email notification to admin
+        $this->sendNewCommentNotification($comment);
+
         return redirect()->back()
-            ->with('success', 'Your comment has been submitted and is awaiting approval.');
+            ->with('success', 'Your comment has been submitted successfully and is awaiting approval.');
     }
 
     /**
@@ -335,36 +369,36 @@ class BlogController extends Controller
     /**
      * Toggle bookmark on a post
      */
-    public function toggleBookmark(Post $post)
-    {
-        if (!auth()->check()) {
-            return response()->json(['error' => 'Authentication required'], 401);
-        }
+    // public function toggleBookmark(Post $post)
+    // {
+    //     if (!auth()->check()) {
+    //         return response()->json(['error' => 'Authentication required'], 401);
+    //     }
 
-        $bookmarked = Bookmark::toggleBookmark($post->id, auth()->id());
-        $bookmarksCount = $post->bookmarks()->count();
+    //     $bookmarked = Bookmark::toggleBookmark($post->id, auth()->id());
+    //     $bookmarksCount = $post->bookmarks()->count();
 
-        return response()->json([
-            'success' => true,
-            'bookmarked' => $bookmarked,
-            'bookmarks_count' => $bookmarksCount,
-            'message' => $bookmarked ? 'Post bookmarked!' : 'Bookmark removed!'
-        ]);
-    }
+    //     return response()->json([
+    //         'success' => true,
+    //         'bookmarked' => $bookmarked,
+    //         'bookmarks_count' => $bookmarksCount,
+    //         'message' => $bookmarked ? 'Post bookmarked!' : 'Bookmark removed!'
+    //     ]);
+    // }
 
     /**
      * Display user's bookmarked posts
      */
-    public function bookmarks()
-    {
-        if (!auth()->check()) {
-            return redirect()->route('login');
-        }
+    // public function bookmarks()
+    // {
+    //     if (!auth()->check()) {
+    //         return redirect()->route('login');
+    //     }
 
-        $posts = Bookmark::getUserBookmarkedPosts(auth()->id())->paginate(12);
+    //     $posts = Bookmark::getUserBookmarkedPosts(auth()->id())->paginate(12);
 
-        return view('web.blog.bookmarks', compact('posts'));
-    }
+    //     return view('web.blog.bookmarks', compact('posts'));
+    // }
 
     /**
      * Get blog statistics for API
@@ -392,5 +426,95 @@ class BlogController extends Controller
         ];
 
         return response()->json($stats);
+    }
+
+    /**
+     * Send email notification for new comment
+     */
+    private function sendNewCommentNotification(Comment $comment)
+    {
+        try {
+            // Send email to admin
+            Mail::to($this->adminEmail)->send(new NewCommentNotification($comment));
+            
+            // Log successful email sending
+            Log::info('New comment email notification sent', [
+                'comment_id' => $comment->id,
+                'post_id' => $comment->post_id,
+                'user_id' => $comment->user_id,
+                'admin_email' => $this->adminEmail
+            ]);
+
+        } catch (\Exception $e) {
+            // Log email sending failure but don't fail the comment submission
+            Log::error('Failed to send new comment email notification', [
+                'comment_id' => $comment->id,
+                'error' => $e->getMessage(),
+                'admin_email' => $this->adminEmail
+            ]);
+        }
+    }
+
+    /**
+     * Send test email notification (for testing purposes)
+     */
+    public function sendTestEmail()
+    {
+        try {
+            // Get a recent comment for testing
+            $comment = Comment::with(['user', 'post.author', 'post.category'])->latest()->first();
+            
+            if (!$comment) {
+                return response()->json(['error' => 'No comments found for testing'], 404);
+            }
+
+            Mail::to($this->adminEmail)->send(new NewCommentNotification($comment));
+            
+            return response()->json([
+                'success' => true,
+                'message' => 'Test email sent successfully to ' . $this->adminEmail
+            ]);
+
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Failed to send test email: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+
+    /**
+     * Get pending comments count for admin dashboard
+     */
+    public function getPendingCommentsCount()
+    {
+        $count = Comment::where('is_approved', false)->count();
+        
+        return response()->json([
+            'pending_comments' => $count
+        ]);
+    }
+
+    /**
+     * Get recent comments activity
+     */
+    public function getRecentCommentsActivity($limit = 10)
+    {
+        $comments = Comment::with(['user', 'post:id,title,slug'])
+            ->latest()
+            ->limit($limit)
+            ->get()
+            ->map(function ($comment) {
+                return [
+                    'id' => $comment->id,
+                    'content' => substr($comment->content, 0, 100) . (strlen($comment->content) > 100 ? '...' : ''),
+                    'user_name' => $comment->user->name,
+                    'post_title' => $comment->post->title,
+                    'post_slug' => $comment->post->slug,
+                    'is_approved' => $comment->is_approved,
+                    'created_at' => $comment->created_at->diffForHumans(),
+                ];
+            });
+
+        return response()->json($comments);
     }
 }

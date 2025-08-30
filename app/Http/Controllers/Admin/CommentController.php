@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
-use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
+use App\Models\Comment;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 use App\Mail\CommentApproved;
+use Illuminate\Support\Facades\Log;
+use App\Http\Controllers\Controller;
+use Illuminate\Support\Facades\Mail;
 
 class CommentController extends Controller
 {
@@ -150,31 +151,31 @@ class CommentController extends Controller
     /**
      * Approve a comment
      */
-    public function approve(Comment $comment)
-    {
-        $comment->update(['is_approved' => true]);
+    // public function approve(Comment $comment)
+    // {
+    //     $comment->update(['is_approved' => true]);
         
-        // Send notification
-        $this->sendApprovalNotification($comment);
+    //     // Send notification
+    //     $this->sendApprovalNotification($comment);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Comment approved successfully!'
-        ]);
-    }
+    //     return response()->json([
+    //         'success' => true,
+    //         'message' => 'Comment approved successfully!'
+    //     ]);
+    // }
 
     /**
      * Reject (unapprove) a comment
      */
-    public function reject(Comment $comment)
-    {
-        $comment->update(['is_approved' => false]);
+    // public function reject(Comment $comment)
+    // {
+    //     $comment->update(['is_approved' => false]);
 
-        return response()->json([
-            'success' => true,
-            'message' => 'Comment rejected successfully!'
-        ]);
-    }
+    //     return response()->json([
+    //         'success' => true,
+    //         'message' => 'Comment rejected successfully!'
+    //     ]);
+    // }
 
     /**
      * Bulk actions
@@ -356,4 +357,122 @@ class CommentController extends Controller
 
         return response()->stream($callback, 200, $headers);
     }
+
+    /**
+ * Approve comment from email link (GET request)
+ */
+public function approveFromEmail(Comment $comment)
+{
+    try {
+        $comment->update(['is_approved' => true]);
+        
+        // Log the approval
+        Log::info('Comment approved via email link', [
+            'comment_id' => $comment->id,
+            'post_id' => $comment->post_id,
+            'approved_by' => auth()->id(),
+        ]);
+
+        // Load relationships for display
+        $comment->load(['user', 'post']);
+        
+        return view('admin.comments.email-approved', compact('comment'))
+            ->with('success', 'Comment has been successfully approved!');
+            
+    } catch (\Exception $e) {
+        Log::error('Failed to approve comment via email', [
+            'comment_id' => $comment->id,
+            'error' => $e->getMessage(),
+        ]);
+        
+        return redirect()->route('admin.comments.index')
+            ->with('error', 'Failed to approve comment. Please try again.');
+    }
+}
+
+/**
+ * Reject comment from email link (GET request)
+ */
+public function rejectFromEmail(Comment $comment)
+{
+    try {
+        // Instead of deleting, you might want to mark as rejected
+        $comment->update([
+            'is_approved' => false,
+            'rejected_at' => now(),
+            'rejected_by' => auth()->id(),
+        ]);
+        
+        // Or if you want to delete the comment:
+        // $comment->delete();
+        
+        // Log the rejection
+        Log::info('Comment rejected via email link', [
+            'comment_id' => $comment->id,
+            'post_id' => $comment->post_id,
+            'rejected_by' => auth()->id(),
+        ]);
+
+        // Load relationships for display
+        $comment->load(['user', 'post']);
+        
+        return view('admin.comments.email-rejected', compact('comment'))
+            ->with('success', 'Comment has been rejected.');
+            
+    } catch (\Exception $e) {
+        Log::error('Failed to reject comment via email', [
+            'comment_id' => $comment->id,
+            'error' => $e->getMessage(),
+        ]);
+        
+        return redirect()->route('admin.comments.index')
+            ->with('error', 'Failed to reject comment. Please try again.');
+    }
+}
+
+/**
+ * Original approve method for AJAX/form requests (POST)
+ */
+public function approve(Comment $comment)
+{
+    try {
+        $comment->update(['is_approved' => true]);
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Comment approved successfully!'
+        ]);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to approve comment.'
+        ], 500);
+    }
+}
+
+/**
+ * Original reject method for AJAX/form requests (POST)
+ */
+public function reject(Comment $comment)
+{
+    try {
+        $comment->update([
+            'is_approved' => false,
+            'rejected_at' => now(),
+            'rejected_by' => auth()->id(),
+        ]);
+        
+        return response()->json([
+            'success' => true,
+            'message' => 'Comment rejected successfully!'
+        ]);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'success' => false,
+            'message' => 'Failed to reject comment.'
+        ], 500);
+    }
+}
 }

@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     @include('admin.includes.headerlinks') 
+    <link rel="icon" type="image/png" href="{{ asset('image/logo1.png') }}">
+
     <title>SuperAdmin Dashboard</title>
 </head>
 <body class="flex h-screen bg-gray-100">

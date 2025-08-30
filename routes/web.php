@@ -86,7 +86,7 @@ Route::middleware(['auth', 'role_or_permission:editor|admin'])->prefix('posts')-
     Route::post('/upload-image', [WebPostController::class, 'uploadImage'])->name('upload-image');
     
     // Bookmark functionality
-    Route::post('/{post}/bookmark', [WebPostController::class, 'toggleBookmark'])->name('bookmark');
+    // Route::post('/{post}/bookmark', [WebPostController::class, 'toggleBookmark'])->name('bookmark');
 });
 
 // Public post routes (no auth required for viewing)
@@ -130,14 +130,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Comment on posts
     Route::post('/blog/{post:slug}/comment', [BlogController::class, 'storeComment'])->name('blog.comment.store');
     
+    // BookMark/Unbookmark posts
+    Route::post('/posts/{post}/bookmark', [WebPostController::class, 'toggleBookmark'])->name('posts.toggle-bookmark');
+
     // Like/Unlike posts
     Route::post('/blog/{post:slug}/like', [BlogController::class, 'toggleLike'])->name('blog.like');
+
     
     // Bookmark/Unbookmark posts
-    Route::post('/blog/{post:slug}/bookmark', [BlogController::class, 'toggleBookmark'])->name('blog.bookmark');
+    // Route::post('/blog/{post:slug}/bookmark', [BlogController::class, 'toggleBookmark'])->name('blog.bookmark');
     
     // User's bookmarked posts
-    Route::get('/my/bookmarks', [BlogController::class, 'bookmarks'])->name('blog.bookmarks');
+    // Route::get('/my/bookmarks', [BlogController::class, 'bookmarks'])->name('blog.bookmarks');
     
     // User dashboard/profile (if needed)
     Route::get('/my/dashboard', function () {
@@ -196,6 +200,8 @@ Route::group(['prefix' => 'admin', 'as' => 'admin.', 'middleware' => ['auth', 'v
     // Comments Management (Admin only)
     Route::middleware(['role:admin'])->group(function () {
         Route::resource('comments', CommentController::class)->only(['index', 'show', 'edit', 'update', 'destroy']);
+        Route::get('comments/{comment}/approve', [CommentController::class, 'approveFromEmail'])->name('comments.approve');
+        Route::get('comments/{comment}/reject', [CommentController::class, 'rejectFromEmail'])->name('comments.reject');
         Route::post('comments/{comment}/approve', [CommentController::class, 'approve'])->name('comments.approve');
         Route::post('comments/{comment}/reject', [CommentController::class, 'reject'])->name('comments.reject');
         Route::post('comments/bulk-action', [CommentController::class, 'bulkAction'])->name('comments.bulk-action');

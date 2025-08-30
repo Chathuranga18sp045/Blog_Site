@@ -1,6 +1,26 @@
 @extends('layouts.web.app')
 
 @section('content')
+
+<!-- Success Message -->
+@if(session('success'))
+<div id="success-message" class="fixed top-20 right-4 z-50 max-w-sm">
+    <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg shadow-lg">
+        <div class="flex items-center">
+            <svg class="w-5 h-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
+            </svg>
+            <span>{{ session('success') }}</span>
+            <button onclick="closeSuccessMessage()" class="ml-2 text-green-600 hover:text-green-800">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                    <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd"></path>
+                </svg>
+            </button>
+        </div>
+    </div>
+</div>
+@endif
+
 <article class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
     <!-- Post Header -->
     <header class="mb-8">
@@ -62,24 +82,30 @@
         <!-- Social Actions -->
         @auth
         <div class="flex items-center space-x-4 mt-6">
-            <!-- Like Button -->
-            <button onclick="toggleLike({{ $post->id }})" 
-                    id="like-button"
-                    class="flex items-center space-x-2 px-4 py-2 rounded-full border transition-all {{ isset($userInteractions['liked']) && $userInteractions['liked'] ? 'bg-red-50 border-red-300 text-red-600' : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-red-50 hover:border-red-300 hover:text-red-600' }}">
+            <!-- Like Button - Uses BlogController with slug -->
+            <button
+                id="like-button"
+                data-like-url="{{ route('blog.like', $post) }}"
+                onclick="handlePostLike(this)"
+                class="flex items-center space-x-2 px-4 py-2 rounded-full border transition-all {{ isset($userInteractions['liked']) && $userInteractions['liked'] ? 'bg-red-50 border-red-300 text-red-600' : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-red-50 hover:border-red-300 hover:text-red-600' }}">
                 <svg class="w-5 h-5" fill="{{ isset($userInteractions['liked']) && $userInteractions['liked'] ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"></path>
                 </svg>
                 <span id="like-count">{{ $post->likes()->count() }}</span>
             </button>
 
-            <!-- Bookmark Button -->
-            <button onclick="toggleBookmark({{ $post->id }})" 
+            <!-- Bookmark Button - Uses PostController with ID -->
+            @php
+                $isBookmarked = auth()->check() ? \App\Models\Bookmark::where('user_id', auth()->id())->where('post_id', $post->id)->exists() : false;
+            @endphp
+            <button  onclick="toggleBookmark()" 
                     id="bookmark-button"
-                    class="flex items-center space-x-2 px-4 py-2 rounded-full border transition-all {{ isset($userInteractions['bookmarked']) && $userInteractions['bookmarked'] ? 'bg-yellow-50 border-yellow-300 text-yellow-600' : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-yellow-50 hover:border-yellow-300 hover:text-yellow-600' }}">
-                <svg class="w-5 h-5" fill="{{ isset($userInteractions['bookmarked']) && $userInteractions['bookmarked'] ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
+                    class="flex items-center space-x-2 px-4 py-2 rounded-full border transition-all {{ $isBookmarked ? 'bg-yellow-50 border-yellow-300 text-yellow-600' : 'bg-gray-50 border-gray-300 text-gray-600 hover:bg-yellow-50 hover:border-yellow-300 hover:text-yellow-600' }}">
+                <svg class="w-5 h-5" fill="{{ $isBookmarked ? 'currentColor' : 'none' }}" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path>
                 </svg>
-                <span>{{ isset($userInteractions['bookmarked']) && $userInteractions['bookmarked'] ? 'Saved' : 'Save' }}</span>
+                <span id="bookmark-text">{{ $isBookmarked ? 'Saved' : 'Save' }}</span>
+                <span id="bookmark-count" class="text-xs opacity-75">({{ $post->bookmarks()->count() }})</span>
             </button>
 
             <!-- Share Button -->
@@ -150,7 +176,7 @@
     <!-- Comments Section -->
     <section class="mb-12">
         <h3 class="text-2xl font-bold mb-8">
-            Comments ({{ $post->comments()->count() }})
+            Comments ({{ $post->comments()->approved()->count() }})
         </h3>
 
         @auth
@@ -173,6 +199,9 @@
                         <textarea name="content" rows="4" required
                                   placeholder="Share your thoughts..."
                                   class="w-full border border-gray-300 rounded-lg px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"></textarea>
+                        @error('content')
+                            <p class="text-red-600 text-sm mt-1">{{ $message }}</p>
+                        @enderror
                         <div class="flex items-center justify-between mt-4">
                             <p class="text-sm text-gray-500">Your comment will be reviewed before publishing.</p>
                             <button type="submit" 
@@ -199,7 +228,7 @@
         @if($post->comments->count() > 0)
         <div class="space-y-6">
             @foreach($post->comments as $comment)
-            <div class="bg-white border border-gray-200 rounded-lg p-6">
+            <div class="bg-white border border-gray-200 rounded-lg p-6 {{ !$comment->is_approved && $comment->user_id === auth()->id() ? 'border-orange-200 bg-orange-50' : '' }}">
                 <div class="flex items-start space-x-4">
                     @if($comment->user->profile_photo_url)
                         <img src="{{ $comment->user->profile_photo_url }}" alt="{{ $comment->user->name }}" 
@@ -215,6 +244,14 @@
                         <div class="flex items-center space-x-2 mb-2">
                             <h4 class="font-medium text-gray-900">{{ $comment->user->name }}</h4>
                             <time class="text-sm text-gray-500">{{ $comment->created_at->diffForHumans() }}</time>
+                            @if(!$comment->is_approved && $comment->user_id === auth()->id())
+                                <span class="inline-flex items-center px-2 py-1 text-xs font-medium bg-orange-100 text-orange-800 rounded-full">
+                                    <svg class="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
+                                    </svg>
+                                    Pending Approval
+                                </span>
+                            @endif
                         </div>
                         <div class="text-gray-700 mb-4">{{ $comment->content }}</div>
                         
@@ -268,7 +305,7 @@
                 @if($comment->replies->count() > 0)
                 <div class="ml-14 mt-6 space-y-4">
                     @foreach($comment->replies as $reply)
-                    <div class="bg-gray-50 rounded-lg p-4">
+                    <div class="bg-gray-50 rounded-lg p-4 {{ !$reply->is_approved && $reply->user_id === auth()->id() ? 'border border-orange-200 bg-orange-100' : '' }}">
                         <div class="flex items-start space-x-3">
                             @if($reply->user->profile_photo_url)
                                 <img src="{{ $reply->user->profile_photo_url }}" alt="{{ $reply->user->name }}" 
@@ -284,6 +321,11 @@
                                 <div class="flex items-center space-x-2 mb-1">
                                     <h5 class="text-sm font-medium text-gray-900">{{ $reply->user->name }}</h5>
                                     <time class="text-xs text-gray-500">{{ $reply->created_at->diffForHumans() }}</time>
+                                    @if(!$reply->is_approved && $reply->user_id === auth()->id())
+                                        <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-orange-100 text-orange-800 rounded-full">
+                                            Pending
+                                        </span>
+                                    @endif
                                 </div>
                                 <div class="text-sm text-gray-700">{{ $reply->content }}</div>
                             </div>
@@ -345,25 +387,80 @@
 </section>
 @endif
 
+<!-- Add CSRF token meta tag in head section -->
+<meta name="csrf-token" content="{{ csrf_token() }}">
+
 <script>
-// Like functionality
-async function toggleLike(postId) {
+const csrf = document.querySelector('meta[name="csrf-token"]').content;
+
+// Success message auto-hide
+function closeSuccessMessage() {
+    const element = document.getElementById('success-message');
+    if (element) element.remove();
+}
+
+// Auto hide success message after 5 seconds
+setTimeout(function() {
+    const successMessage = document.getElementById('success-message');
+    if (successMessage) {
+        successMessage.style.opacity = '0';
+        setTimeout(() => successMessage.remove(), 300);
+    }
+}, 5000);
+
+const likeUrl = @json(route('blog.like', $post->slug));
+const bookmarkUrl = @json(route('posts.toggle-bookmark', $post));
+
+async function handlePostLike(buttonEl) {
+  try {
+    const url = buttonEl.dataset.likeUrl; // <-- always defined now
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': csrf },
+    });
+    const result = await res.json();
+
+    if (!result.success) {
+      showToast(result.error ?? 'Error updating like status', 'error');
+      return;
+    }
+
+    const count = document.getElementById('like-count');
+    const heart = buttonEl.querySelector('svg');
+
+    if (result.liked) {
+      buttonEl.className = 'flex items-center space-x-2 px-4 py-2 rounded-full border bg-red-50 border-red-300 text-red-600 transition-all';
+      heart.setAttribute('fill', 'currentColor');
+    } else {
+      buttonEl.className = 'flex items-center space-x-2 px-4 py-2 rounded-full border bg-gray-50 border-gray-300 text-gray-600 hover:bg-red-50 hover:border-red-300 hover:text-red-600 transition-all';
+      heart.setAttribute('fill', 'none');
+    }
+
+    count.textContent = result.likes_count;
+    showToast(result.message, result.liked ? 'success' : 'info');
+  } catch (e) {
+    console.error(e);
+    showToast('Network error. Please try again.', 'error');
+  }
+}
+
+// Like functionality - Uses BlogController with slug
+async function toggleLike() {
     try {
-        const response = await fetch(`/blog/${postId}/like`, {
+        const response = await fetch(likeUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
             }
         });
-        
         const result = await response.json();
-        
+
         if (result.success) {
             const button = document.getElementById('like-button');
             const count = document.getElementById('like-count');
             const heart = button.querySelector('svg');
-            
+
             if (result.liked) {
                 button.className = 'flex items-center space-x-2 px-4 py-2 rounded-full border bg-red-50 border-red-300 text-red-600 transition-all';
                 heart.setAttribute('fill', 'currentColor');
@@ -371,33 +468,36 @@ async function toggleLike(postId) {
                 button.className = 'flex items-center space-x-2 px-4 py-2 rounded-full border bg-gray-50 border-gray-300 text-gray-600 hover:bg-red-50 hover:border-red-300 hover:text-red-600 transition-all';
                 heart.setAttribute('fill', 'none');
             }
-            
+
             count.textContent = result.likes_count;
+            showToast(result.message, result.liked ? 'success' : 'info');
+        } else {
+            showToast(result.error ?? 'Error updating like status', 'error');
         }
-    } catch (error) {
-        console.error('Error:', error);
-        alert('An error occurred. Please try again.');
+    } catch (e) {
+        console.error(e);
+        showToast('Network error. Please try again.', 'error');
     }
 }
 
-// Bookmark functionality
-async function toggleBookmark(postId) {
+// Bookmark functionality - Uses PostController with ID
+async function toggleBookmark() {
     try {
-        const response = await fetch(`/blog/${postId}/bookmark`, {
+        const response = await fetch(bookmarkUrl, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
                 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
             }
         });
-        
         const result = await response.json();
-        
+
         if (result.success) {
             const button = document.getElementById('bookmark-button');
-            const text = button.querySelector('span');
+            const text = document.getElementById('bookmark-text');
+            const count = document.getElementById('bookmark-count');
             const icon = button.querySelector('svg');
-            
+
             if (result.bookmarked) {
                 button.className = 'flex items-center space-x-2 px-4 py-2 rounded-full border bg-yellow-50 border-yellow-300 text-yellow-600 transition-all';
                 text.textContent = 'Saved';
@@ -407,10 +507,18 @@ async function toggleBookmark(postId) {
                 text.textContent = 'Save';
                 icon.setAttribute('fill', 'none');
             }
+
+            if (typeof result.bookmarks_count !== 'undefined') {
+                count.textContent = `(${result.bookmarks_count})`;
+            }
+
+            showToast(result.message, result.bookmarked ? 'success' : 'info');
+        } else {
+            showToast(result.error ?? 'Error updating bookmark status', 'error');
         }
-    } catch (error) {
-        console.error('Error:', error);
-        alert('An error occurred. Please try again.');
+    } catch (e) {
+        console.error(e);
+        showToast('Network error. Please try again.', 'error');
     }
 }
 
@@ -435,9 +543,31 @@ function sharePost() {
     } else {
         // Fallback to copy URL
         navigator.clipboard.writeText(window.location.href).then(() => {
-            alert('Link copied to clipboard!');
+            showToast('Link copied to clipboard!', 'success');
         });
     }
+}
+
+// Toast notification function
+function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    const bgColor = type === 'success' ? 'bg-green-500' : type === 'error' ? 'bg-red-500' : 'bg-blue-500';
+    
+    toast.className = `fixed bottom-4 right-4 ${bgColor} text-white px-6 py-3 rounded-lg shadow-lg z-50 transform transition-all duration-300 translate-y-full opacity-0`;
+    toast.textContent = message;
+    
+    document.body.appendChild(toast);
+    
+    // Animate in
+    setTimeout(() => {
+        toast.classList.remove('translate-y-full', 'opacity-0');
+    }, 100);
+    
+    // Auto remove
+    setTimeout(() => {
+        toast.classList.add('translate-y-full', 'opacity-0');
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
 }
 </script>
 
